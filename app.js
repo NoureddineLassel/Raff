@@ -73,7 +73,7 @@ const fmt = (n) => nf.format(Math.round(n));
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 const later = new Map();
-const APP_VERSION = 'raff-v37'; // يطابق VERSION في sw.js
+const APP_VERSION = 'raff-v38'; // يطابق VERSION في sw.js
 // تشخيص القلم: يعرض على الشاشة ما يصل من أحداث Apple Pencil وما يحدث عند الثبات
 const inkDiag = { on: false, el: null, n: {}, last: '', hold: '', shape: '', log(k, v) {
   if (!this.on) return;
@@ -210,7 +210,7 @@ function setSaveState(st) {
 const DEFAULTS = {
   translateTo: 'en', ocrEngine: 'local', penOnly: true, readSize: 22, seeded: false,
   pen: { tool: 'pen', color: '#1C2220', width: 3 }, lastColor: 'yellow', claudeKey: '', noKeyTranslator: 'claude',
-  shelf: 'all', allTheme: 'walnut', skin: 'auto', pageMode: 'auto', turnAnim: 'curl',
+  shelf: 'all', allTheme: 'auto', skin: 'auto', pageMode: 'auto', turnAnim: 'curl',
 };
 const S = { books: [], shelves: [], notes: [], marks: [], customize: false, daily: {}, settings: structuredClone(DEFAULTS), view: 'library', noteId: null, notesTab: 'notebook', noteMode: 'type', noteQuery: '' };
 const bus = new EventTarget();
@@ -758,20 +758,88 @@ function showView(v) {
   renderRailShelves();
 }
 // أيقونة كل رف: يختارها القارئ من «تخصيص»، وإلا تُستنتج من اسم الرف
-const SHELF_ICONS = [['book', 'كتاب'], ['globe', 'عالم'], ['pillars', 'سياسة'], ['bulb', 'نظريات'], ['target', 'استراتيجية'], ['latin', 'لغة'], ['chat', 'نقاش'], ['cap', 'تدريس'], ['bookmark', 'مرجع'], ['tag', 'وسم']];
+// ---------- Shelf glyphs ----------
+// أيقونات الرفوف عائلة واحدة على شبكة 24: خط مستدير بسمك واحد، وطبقة تعبئة خفيفة تبرز الشكل الأساسي (ثنائية الدرجة).
+// d: الخطوط، f: الجزء المعبّأ. المفاتيح القديمة (book، globe، pillars…) باقية كما هي لأن الرفوف المحفوظة تشير إليها.
+const SHELF_GLYPHS = {
+  books: { l: 'مجموعة كتب', d: 'M4 4h4v16H4zM9 4h4v16H9zM14.6 5.3l3.8-1 3.9 14.5-3.8 1zM4 8h4M9 16h4', f: 'M9 4h4v16H9z' },
+  book: { l: 'كتاب', d: 'M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5zM12 6.5v13', f: 'M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5z' },
+  notebook: { l: 'مذكرات وأطروحات', d: 'M6 3.5h12a1 1 0 011 1v15a1 1 0 01-1 1H6zM9 3.5v17M12 8h4M12 11.5h4', f: 'M6 3.5h3v17H6z' },
+  bookmark: { l: 'مرجع', d: 'M6.5 3.5h11v17L12 16.5l-5.5 4z', f: 'M6.5 3.5h11v17L12 16.5l-5.5 4z' },
+  star: { l: 'المفضّلة', d: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z', f: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z' },
+  clock: { l: 'للقراءة لاحقًا', d: 'M12 3a9 9 0 100 18 9 9 0 100-18zM12 7v5l3.2 2', f: 'M12 3a9 9 0 100 18 9 9 0 100-18z' },
+  check: { l: 'مقروءة', d: 'M12 3a9 9 0 100 18 9 9 0 100-18zM8 12.2l2.8 2.8L16.2 9.5', f: 'M12 3a9 9 0 100 18 9 9 0 100-18z' },
+  archive: { l: 'أرشيف', d: 'M3.5 4.5h17v4h-17zM5 8.5v11h14v-11M10 12h4', f: 'M3.5 4.5h17v4h-17z' },
+  tag: { l: 'وسم', d: 'M3.5 12.5V4h8.5l9 9-8.5 8.5zM8 8.5h.01', f: 'M3.5 12.5V4h8.5l9 9-8.5 8.5z' },
+  globe: { l: 'علاقات دولية', d: 'M12 3a9 9 0 100 18 9 9 0 100-18zM3 12h18M12 3c2.6 2.4 3.9 5.4 3.9 9s-1.3 6.6-3.9 9c-2.6-2.4-3.9-5.4-3.9-9S9.4 5.4 12 3z', f: 'M12 3c2.6 2.4 3.9 5.4 3.9 9s-1.3 6.6-3.9 9c-2.6-2.4-3.9-5.4-3.9-9S9.4 5.4 12 3z' },
+  pillars: { l: 'علم السياسة', d: 'M3 9.5L12 4l9 5.5zM5.5 10v8M10 10v8M14 10v8M18.5 10v8M3 20.5h18', f: 'M3 9.5L12 4l9 5.5z' },
+  ballot: { l: 'انتخابات', d: 'M4 13h16v7.5H4zM8 13V4.5h8V13M10.3 8.7l1.3 1.3 2.4-2.5', f: 'M4 13h16v7.5H4z' },
+  flag: { l: 'دبلوماسية', d: 'M5.5 21V3.5M5.5 4h12l-2.5 4.5 2.5 4.5h-12', f: 'M5.5 4h12l-2.5 4.5 2.5 4.5h-12z' },
+  target: { l: 'استراتيجية', d: 'M12 3.5a8.5 8.5 0 108.5 8.5M12 7.5a4.5 4.5 0 104.5 4.5M12 12l7-7M16.5 4.5H19.5V7.5', f: 'M12 7.5a4.5 4.5 0 104.5 4.5H12z' },
+  shield: { l: 'أمن ودفاع', d: 'M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6zM9 12l2.2 2.2L15.5 10', f: 'M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z' },
+  scales: { l: 'قانون', d: 'M12 4v16M8 20h8M5 7h14M5 7l-2.5 6a2.8 2.8 0 005 0zM19 7l-2.5 6a2.8 2.8 0 005 0z', f: 'M2.5 13a2.8 2.8 0 005 0zM16.5 13a2.8 2.8 0 005 0z' },
+  chart: { l: 'اقتصاد', d: 'M3.5 20.5h17M6 17v-5h3v5zM10.5 17V7.5h3V17zM15 17v-7h3v7z', f: 'M6 17v-5h3v5zM10.5 17V7.5h3V17zM15 17v-7h3v7z' },
+  coins: { l: 'مالية', d: 'M9 4c3 0 5.5 1.1 5.5 2.5S12 9 9 9 3.5 7.9 3.5 6.5 6 4 9 4zM3.5 6.5v4C3.5 11.9 6 13 9 13M3.5 10.5v4C3.5 15.9 6 17 9 17M15 11.5c3 0 5.5 1.1 5.5 2.5S18 16.5 15 16.5 9.5 15.4 9.5 14s2.5-2.5 5.5-2.5zM9.5 14v3.5C9.5 18.9 12 20 15 20s5.5-1.1 5.5-2.5V14', f: 'M15 11.5c3 0 5.5 1.1 5.5 2.5S18 16.5 15 16.5 9.5 15.4 9.5 14s2.5-2.5 5.5-2.5z' },
+  bulb: { l: 'نظريات', d: 'M9 18h6M10 21h4M12 3a6 6 0 00-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0012 3z', f: 'M12 3a6 6 0 00-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0012 3z' },
+  hourglass: { l: 'تاريخ', d: 'M6 3h12M6 21h12M7.5 3c0 4.5 4.5 5.5 4.5 9s-4.5 4.5-4.5 9M16.5 3c0 4.5-4.5 5.5-4.5 9s4.5 4.5 4.5 9', f: 'M8.6 20c.9-2.4 3.4-3.6 3.4-5.5 0 1.9 2.5 3.1 3.4 5.5z' },
+  dome: { l: 'حضارة إسلامية', d: 'M3.5 21h17M5 21v-8h14v8M12 4.5c-3 1.9-5 4.4-5 6.9V13h10v-1.6c0-2.5-2-5-5-6.9zM12 4.5V2.5M10 21v-3.5a2 2 0 014 0V21', f: 'M12 4.5c-3 1.9-5 4.4-5 6.9V13h10v-1.6c0-2.5-2-5-5-6.9z' },
+  people: { l: 'علم الاجتماع', d: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5M16 4.6a3.2 3.2 0 010 6.2M18 14.8c1.9.7 3.1 2.5 3.5 5.2', f: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z' },
+  brain: { l: 'علم النفس', d: 'M11 4.5A3 3 0 006 6.8 3 3 0 004 12a3 3 0 001.8 4.8A3 3 0 0011 19.5zM13 4.5a3 3 0 015 2.3 3 3 0 012 5.2 3 3 0 01-1.8 4.8 3 3 0 01-5.2 2.7zM7.5 10.5h1.5M15 13.5h1.5', f: 'M11 4.5A3 3 0 006 6.8 3 3 0 004 12a3 3 0 001.8 4.8A3 3 0 0011 19.5z' },
+  map: { l: 'جغرافيا', d: 'M3.5 6.5L9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5-5.5 2.5zM9 4v13.5M15 6.5V20', f: 'M9 4l6 2.5V20l-6-2.5z' },
+  compass: { l: 'دراسات إقليمية', d: 'M12 3a9 9 0 100 18 9 9 0 100-18zM15.5 8.5l-2 5-5 2 2-5z', f: 'M15.5 8.5l-2 5-5 2 2-5z' },
+  chat: { l: 'نقاشات', d: 'M5 4.5h14A1.5 1.5 0 0120.5 6v9a1.5 1.5 0 01-1.5 1.5h-9l-4.5 3.5v-3.5H5A1.5 1.5 0 013.5 15V6A1.5 1.5 0 015 4.5zM8 9h8M8 12h5', f: 'M5 4.5h14A1.5 1.5 0 0120.5 6v9a1.5 1.5 0 01-1.5 1.5h-9l-4.5 3.5v-3.5H5A1.5 1.5 0 013.5 15V6A1.5 1.5 0 015 4.5z' },
+  news: { l: 'إعلام', d: 'M4 5h12.5v13a2 2 0 002 2H6a2 2 0 01-2-2zM16.5 9H20v9a1.75 1.75 0 01-3.5 0M7 8.5h6.5M7 12h6.5M7 15.5h4', f: 'M7 8.5h6.5V12H7z' },
+  cap: { l: 'تدريس', d: 'M2 9l10-5 10 5-10 5zM6 11.2V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.8M22 9v5', f: 'M2 9l10-5 10 5-10 5z' },
+  quill: { l: 'أدب', d: 'M19.5 4.5C12.5 4.5 8 9.5 7 16.5M19.5 4.5c0 6-3.5 10.5-9.5 11.5M19.5 4.5L9 15M7 16.5L4.5 20', f: 'M19.5 4.5C12.5 4.5 8 9.5 7 16.5L10 16c6-1 9.5-5.5 9.5-11.5z' },
+  latin: { l: 'لغة لاتينية', t: 'A' },
+  arabic: { l: 'لغة عربية', t: 'ع' },
+  palette: { l: 'فنون', d: 'M12 3a9 9 0 100 18c1.1 0 1.6-.8 1.6-1.6 0-1-.8-1.4-.8-2.4 0-.9.8-1.6 1.8-1.6H17a4 4 0 004-4C21 6.7 17 3 12 3zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01', f: 'M12 3a9 9 0 100 18c1.1 0 1.6-.8 1.6-1.6 0-1-.8-1.4-.8-2.4 0-.9.8-1.6 1.8-1.6H17a4 4 0 004-4C21 6.7 17 3 12 3z' },
+  atom: { l: 'علوم', d: 'M12 3c2 0 3.5 4 3.5 9s-1.5 9-3.5 9-3.5-4-3.5-9S10 3 12 3zM4.2 7.5c1-1.7 5.3-1 9.6 1.5s7 5.8 6 7.5-5.3 1-9.6-1.5-7-5.8-6-7.5zM19.8 7.5c1 1.7-1.7 5-6 7.5s-8.6 3.2-9.6 1.5 1.7-5 6-7.5 8.6-3.2 9.6-1.5z', f: 'M12 10.2a1.8 1.8 0 100 3.6 1.8 1.8 0 100-3.6z' },
+  flask: { l: 'منهجية البحث', d: 'M9 3h6M10 3v6.2L4.9 18A2 2 0 006.6 21h10.8a2 2 0 001.7-3L14 9.2V3M7.4 15h9.2', f: 'M7.4 15h9.2l2.5 3a2 2 0 01-1.7 3H6.6a2 2 0 01-1.7-3z' },
+  code: { l: 'تقنية', d: 'M8.5 8L4.5 12l4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13', f: 'M3.5 4.5h17v15h-17z' },
+  bolt: { l: 'طاقة', d: 'M13 2.5L5 13.5h6l-1 8 8-11h-6z', f: 'M13 2.5L5 13.5h6l-1 8 8-11h-6z' },
+  leaf: { l: 'بيئة', d: 'M5 19C5 10 10 4.5 20 4c0 10-5.5 15-15 15zM5 19c3-4 6-6.5 10-8.5', f: 'M5 19C5 10 10 4.5 20 4c0 10-5.5 15-15 15z' },
+  heart: { l: 'صحة', d: 'M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0112 7.3 4.3 4.3 0 0119.5 10c0 5.6-7.5 10-7.5 10zM8 12h2l1-2 2 4 1-2h2', f: 'M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0112 7.3 4.3 4.3 0 0119.5 10c0 5.6-7.5 10-7.5 10z' },
+};
+const SHELF_GROUPS = [
+  ['القراءة والتنظيم', ['books', 'book', 'notebook', 'bookmark', 'star', 'clock', 'check', 'archive', 'tag']],
+  ['السياسة والعلاقات الدولية', ['globe', 'pillars', 'ballot', 'flag', 'target', 'shield', 'scales', 'chart', 'coins']],
+  ['العلوم الإنسانية', ['bulb', 'hourglass', 'dome', 'people', 'brain', 'map', 'compass', 'chat', 'news', 'cap', 'quill', 'latin', 'arabic', 'palette']],
+  ['العلوم والتقنية', ['atom', 'flask', 'code', 'bolt', 'leaf', 'heart']],
+];
+const SHELF_ICONS = SHELF_GROUPS.flatMap(([, ks]) => ks.map((k) => [k, SHELF_GLYPHS[k].l]));
+// الاسم يقترح أيقونة: أول قاعدة تطابق الاسم تفوز، فالقواعد الأدق أولًا
+const SHELF_RULES = [
+  [/english|anglais|français|french|إنجليز|فرنس|لاتيني|latin/, 'latin'], [/عربي|العربية|نحو|بلاغ|arab/, 'arabic'], [/لغ|langu|lingu/, 'latin'],
+  [/قانون|حقوق|تشريع|قضا|دستور|law|legal|droit/, 'scales'], [/انتخاب|ديمقراط|برلمان|elect|vote|democr/, 'ballot'],
+  [/دبلوماس|سفار|تفاوض|diplom|negoti/, 'flag'], [/أمن|دفاع|عسكر|حرب|نزاع|إرهاب|secur|defen|milit|war|conflict|terror/, 'shield'],
+  [/استراتيج|خارجي|جيوسياس|strateg|foreign|geopol/, 'target'], [/دولي|عالم|عولم|international|world|global/, 'globe'],
+  [/اقتصاد|تنمية|تجار|econom|develop|trade/, 'chart'], [/مال|بنك|نقد|financ|bank|money/, 'coins'],
+  [/سياس|politic|حكم|دولة|state|govern|إدار/, 'pillars'], [/تاريخ|history|histoire|حضار|civiliz/, 'hourglass'],
+  [/إسلام|فقه|شريع|دين|islam|relig/, 'dome'], [/اجتماع|مجتمع|sociol|societ/, 'people'], [/نفس|psych/, 'brain'],
+  [/جغراف|geograph|خرائط|map/, 'map'], [/إقليم|إفريقي|أفريقي|آسي|أوروب|عربية|مغارب|شرق أوسط|region|africa|asia|europe|middle east/, 'compass'],
+  [/إعلام|صحاف|اتصال|media|journal|press|communic/, 'news'], [/أدب|رواي|شعر|literat|novel|poet/, 'quill'], [/فن|art|design|تصميم/, 'palette'],
+  [/منهج|بحث علمي|method|research/, 'flask'], [/علوم|فيزياء|كيمياء|scien|physic|chem/, 'atom'], [/تقني|برمج|حاسوب|رقمي|ذكاء|tech|comput|digital|code|ai\b/, 'code'],
+  [/طاقة|نفط|غاز|energy|oil|gas/, 'bolt'], [/بيئ|مناخ|environ|climat/, 'leaf'], [/صحة|طب|health|medic/, 'heart'],
+  [/نظري|theor|فكر|فلسف|philos/, 'bulb'], [/مناقش|نقاش|حوار|debat|discuss/, 'chat'], [/أطروح|مذكر|رسال|thes|memoir|dissert/, 'notebook'],
+  [/تدريس|درس|محاضر|طلب|مقرر|teach|course|lecture|class/, 'cap'], [/مفضل|favou?r/, 'star'], [/لاحق|later|to read|قائمة/, 'clock'],
+  [/مقروء|منته|done|finished|read$/, 'check'], [/أرشيف|archiv/, 'archive'], [/مرجع|موسوع|معجم|قاموس|refer|dictionar|encyclop/, 'bookmark'],
+];
 function shelfIcon(x) {
-  if (x.icon) return x.icon;
+  if (x.icon && SHELF_GLYPHS[x.icon]) return x.icon;
   const n = x.name.toLowerCase();
-  if (/english|anglais|français|french|إنجليز|فرنس|لغ/.test(n)) return 'latin';
-  if (/دولي|عالم|international|world|global/.test(n)) return 'globe';
-  if (/خارجي|foreign|استراتيج|أمن|strateg|security/.test(n)) return 'target';
-  if (/سياس|politic|حكم|دولة|state/.test(n)) return 'pillars';
-  if (/نظري|theor|فكر|فلسف|philos/.test(n)) return 'bulb';
-  if (/مناقش|نقاش|حوار|أطروح|debat|discuss|thes/.test(n)) return 'chat';
-  if (/تدريس|درس|محاضر|طلب|teach|course|lecture/.test(n)) return 'cap';
-  return 'book';
+  return SHELF_RULES.find(([re]) => re.test(n))?.[1] || 'book';
 }
-const shelfIconEl = (k) => (k === 'latin' ? el('b', { class: 'rs-letter' }, 'A') : icon(k));
+/** أيقونة رف: خط بلون النص مع تعبئة خفيفة بالون نفسه. */
+function shelfIconEl(k) {
+  const g = SHELF_GLYPHS[k];
+  if (!g) return icon(k);
+  if (g.t) return el('b', { class: 'rs-letter', lang: g.t === 'ع' ? 'ar' : 'en' }, g.t);
+  const s = el('svg', { class: 'icon sg', viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+  if (g.f) s.append(el('path', { class: 'sg-f', d: g.f }));
+  s.append(el('path', { d: g.d }));
+  return s;
+}
 const GLASS = ['148 160 156', '88 160 210', '96 178 140', '226 150 90', '200 110 160', '150 120 210', '214 180 70', '80 170 170', '220 110 110', '120 140 200'];
 /** الرفوف في الشريط الجانبي تحت زر المكتبة. */
 function renderRailShelves() {
@@ -788,7 +856,7 @@ function renderRailShelves() {
   const tint = (id) => (id === 'all' ? 0 : S.shelves.find((x) => x.id === id)?.glass || 1);
   const item = (id, name, n, ic) => el('button', { class: 'rail-shelf', role: 'tab', 'aria-selected': String(S.settings.shelf === id), title: `${name} (${bookCount(n)})`, style: `--g:${GLASS[tint(id)]}`, onclick: () => selectShelf(id) },
     el('span', { class: 'rs-name' }, name), el('span', { class: 'rs-ic', 'aria-hidden': 'true' }, shelfIconEl(ic)));
-  const kids = [item('all', 'كل الكتب', S.books.length, 'thumbs'), ...S.shelves.map((x) => item(x.id, x.name, shelfBooks(x.id).length, shelfIcon(x)))];
+  const kids = [item('all', 'كل الكتب', S.books.length, 'books'), ...S.shelves.map((x) => item(x.id, x.name, shelfBooks(x.id).length, shelfIcon(x)))];
   if (addingShelf) {
     const inp = el('input', { class: 'rs-input', placeholder: 'اسم الرف', 'aria-label': 'اسم الرف الجديد', enterkeyhint: 'done' });
     const done = () => { const v = inp.value.trim(); addingShelf = false; if (v) addShelf(v); else renderRailShelves(); };
@@ -868,6 +936,7 @@ const SHELF_THEMES = {
   white: { name: 'أبيض حديث', back: '#F3F4F2', hi: '#FFFFFF', board: '#DEE1DC', lo: '#B9BDB6', ink: '#1C2220', grain: false },
   royal: { name: 'خشب مصقول', back: '#F6F1E6', hi: '#D9A86A', board: '#9A6431', lo: '#4E2F12', ink: '#2B1D10', grain: false, royal: true },
   classic: { name: 'مكتبة خشبية تقليدية', back: '#2E1B10', hi: '#B07A48', board: '#7A4A26', lo: '#2A170C', ink: '#F4E7D2', grain: false, classic: true },
+  night: { name: 'ليلي مطلي', back: '#141C33', hi: '#56688F', board: '#2C3A5E', lo: '#0A0F21', ink: '#E3E8F2', grain: false },
   glass: { name: 'زجاج', back: '#E3EEEE', hi: 'rgba(255,255,255,.95)', board: 'rgba(186,212,211,.9)', lo: 'rgba(110,150,150,.75)', ink: '#1C2A28', grain: false },
 };
 // ثيمات التطبيق كله: كل ثيم مجموعة ألوان كاملة (الخلفية، الأسطح، النص، الخطوط، اللون المميّز…)
@@ -880,21 +949,25 @@ const THEMES = [
   { key: 'sage', name: 'مريمية', tone: 'light', c: T('#E6EBE2', '#F6F8F3', '#EDF1E8', '#1F2A1F', '#5D6A5B', '#CFD8C9', '#44692F', '#DCE7D2', '#FFFFFF', '#A9452F', '#FFFFFF', '#B5CDA6') },
   { key: 'sand', name: 'رمال', tone: 'light', c: T('#F0E8DE', '#FBF7F2', '#F3EBE1', '#2E2420', '#73645A', '#E0D3C4', '#9C452E', '#F3DDD0', '#FFFFFF', '#A33A2C', '#FFFDF9', '#E3B8A6') },
   { key: 'lavender', name: 'خزامى', tone: 'light', c: T('#EBE8F2', '#F9F8FC', '#F0EDF6', '#231F2E', '#625C72', '#D8D3E4', '#6A4DB0', '#E4DCF5', '#FFFFFF', '#B3362F', '#FFFFFF', '#C6B6E8') },
-  { key: 'sepia', name: 'ورقي', tone: 'light', c: T('#EFE5D0', '#F8F1E2', '#EADFC7', '#3A2E22', '#75654E', '#D9C9AA', '#8A5A2B', '#EBD8BB', '#FFFFFF', '#A63A2C', '#FBF5E8', '#D8BD94') },
+  { key: 'sepia', name: 'ورقي', tone: 'light', c: T('#EFE5D0', '#F8F1E2', '#EADFC7', '#3A2E22', '#75654E', '#D9C9AA', '#7A4C20', '#EBD8BB', '#FFFFFF', '#A63A2C', '#FBF5E8', '#D8BD94') },
   { key: 'dark', name: 'داكن', tone: 'dark', c: T('#121514', '#1A1F1D', '#222826', '#E5E8E3', '#9AA39E', '#2E3532', '#5EB6AC', '#1F3A37', '#0D1312', '#E0675F', '#F4F2EC', '#2F5450') },
   { key: 'midnight', name: 'منتصف الليل', tone: 'dark', c: T('#0E1320', '#161C2B', '#1D2436', '#E3E8F2', '#98A2B6', '#2A3247', '#7DA8FF', '#1E2B48', '#0B1020', '#F07A70', '#F4F2EC', '#33466E') },
   { key: 'forest', name: 'غابة', tone: 'dark', c: T('#0E1612', '#15201A', '#1B2921', '#E1EBE4', '#93A69A', '#26362D', '#6FCF97', '#1C3326', '#08130D', '#EE7B6E', '#F4F2EC', '#2E5440') },
+  { key: 'nightgold', name: 'ليل ذهبي', tone: 'dark', c: T('#0A1226', '#101B36', '#172344', '#ECE7DA', '#A6AEC2', '#25314F', '#D9B45A', '#2E2A1B', '#1A1306', '#F07A70', '#F4F0E6', '#3A4A78') },
   { key: 'graphite', name: 'فحم', tone: 'dark', c: T('#0B0B0C', '#151517', '#1D1D20', '#ECECEC', '#9D9DA4', '#2A2A2E', '#E6AA58', '#33281A', '#1A1206', '#F07A70', '#F2EFE8', '#5A4628') },
 ];
 const SKINS = [['auto', 'تلقائي'], ...THEMES.map((t) => [t.key, t.name])];
 const themeOf = (k) => THEMES.find((t) => t.key === k);
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 darkMQ.addEventListener?.('change', () => { if (!themeOf(S.settings.skin)) applySkin(); });
+// «يتبع الثيم»: خامة الرف التي تنسجم مع ألوان كل ثيم
+const THEME_SHELF = { royal: 'royal', light: 'maple', mist: 'glass', sage: 'oak', sand: 'maple', lavender: 'glass', sepia: 'oak', dark: 'ebony', midnight: 'night', forest: 'green', graphite: 'ebony', nightgold: 'night' };
+const effShelf = (key) => (key && key !== 'auto' && SHELF_THEMES[key] ? key : THEME_SHELF[document.documentElement.dataset.skin] || 'walnut');
 function shelfVars(key) {
-  const t = SHELF_THEMES[key] || SHELF_THEMES.walnut;
+  const t = SHELF_THEMES[effShelf(key)];
   return `--sh-back:${t.back};--sh-hi:${t.hi};--sh-board:${t.board};--sh-lo:${t.lo};--sh-ink:${t.ink};--sh-grain:${t.grain ? 'var(--grain)' : 'none'}`;
 }
-const shelfCls = (key) => SHELF_THEMES[key]?.classic ? ' classic' : SHELF_THEMES[key]?.royal ? ' royal-shelf' : '';
+const shelfCls = (key) => { const t = SHELF_THEMES[effShelf(key)]; return t.classic ? ' classic' : t.royal ? ' royal-shelf' : ''; };
 // Procedural wood grain for the classic bookcase: drawn once, exposed as --wood-h / --wood-v.
 function woodTexture() {
   const W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -949,9 +1022,7 @@ const currentShelf = () => S.shelves.find((x) => x.id === S.settings.shelf) || n
 const shelfBooks = (id) => S.books.filter((b) => b.shelf === id);
 function selectShelf(id) { S.settings.shelf = id; saveSettings(); S.customize = false; renderLibrary(); }
 function addShelf(name) {
-  const used = new Set(S.shelves.map((x) => x.theme));
-  const theme = Object.keys(SHELF_THEMES).find((k) => !used.has(k)) || 'walnut';
-  const sh = { id: uid(), name, theme, created: Date.now(), order: S.shelves.length };
+  const sh = { id: uid(), name, theme: 'auto', created: Date.now(), order: S.shelves.length };
   S.shelves.push(sh); Store.put('shelves', sh.id, sh);
   selectShelf(sh.id);
   toast(`أُنشئ رف «${name}». الكتب التي تضيفها الآن تذهب إليه.`);
@@ -1074,11 +1145,11 @@ function renderLibrary() {
   const q = (S.libQuery || '').trim().toLowerCase();
   const books = q ? tagged.filter((b) => [b.title, b.meta?.title, ...(b.meta?.creators || []).map((c) => c.name), ...bookTags(b)].some((t) => (t || '').toLowerCase().includes(q))) : tagged;
 
-  const chip = (id, name, n, theme) => el('button', { class: 'shelf-chip', role: 'tab', 'aria-selected': String(S.settings.shelf === id), onclick: () => selectShelf(id) },
-    el('i', { class: 'sw' + shelfCls(theme), style: shelfVars(theme) }), name, el('span', { class: 'n num' }, fmt(n)));
+  const chip = (id, name, n, theme, glyph) => el('button', { class: 'shelf-chip', role: 'tab', 'aria-selected': String(S.settings.shelf === id), onclick: () => selectShelf(id) },
+    el('span', { class: 'chip-ic', 'aria-hidden': 'true' }, shelfIconEl(glyph)), name, el('span', { class: 'n num' }, fmt(n)));
   const tabs = el('div', { class: 'shelf-tabs in-lib', role: 'tablist', 'aria-label': 'الرفوف' },
-    chip('all', 'كل الكتب', S.books.length, S.settings.allTheme),
-    ...S.shelves.map((x) => chip(x.id, x.name, shelfBooks(x.id).length, x.theme)));
+    chip('all', 'كل الكتب', S.books.length, S.settings.allTheme, 'books'),
+    ...S.shelves.map((x) => chip(x.id, x.name, shelfBooks(x.id).length, x.theme, shelfIcon(x))));
   if (addingShelf) {
     const inp = el('input', { class: 'input shelf-name-in', placeholder: 'اسم الرف، مثل: دراسة', 'aria-label': 'اسم الرف الجديد', id: 'newShelfName' });
     const done = () => { const v = inp.value.trim(); addingShelf = false; if (v) addShelf(v); else renderLibrary(); };
@@ -1094,7 +1165,7 @@ function renderLibrary() {
   // رأس المكتبة ثابت أعلى الشاشة: يختفي عند النزول بين الكتب، ويعود فور الصعود ولو قليلًا
   const top = royal ? royalHeader(shelf, subText, onShelf) : el('div', { class: 'lib-top' }, el('div', { class: 'view-head' },
       el('div', {}, el('h1', {}, shelf ? shelf.name : 'المكتبة'), el('div', { class: 'sub' }, subText)),
-      el('div', { class: 'row' },
+      el('div', { class: 'row lib-actions' }, libSearch('ابحث في الكتب…'),
         el('button', { class: 'btn', 'aria-pressed': String(S.customize), onclick: () => { S.customize = !S.customize; renderLibrary(); } }, icon('palette'), 'تخصيص'),
         el('button', { class: 'btn primary', onclick: () => $('#fileIn').click() }, icon('upload'), 'إضافة ملف PDF'))),
     S.books.length ? tagBar(onShelf) : null);
@@ -1132,18 +1203,23 @@ function renderLibrary() {
   }, { passive: true });
   renderRailShelves();
 }
+/** خانة البحث في الكتب (العنوان والمؤلف والوسم)، في رأس المكتبة بكل الثيمات. */
+function libSearch(ph, bare) {
+  const inp = el('input', { class: 'lib-search-in', type: 'search', placeholder: ph, 'aria-label': 'بحث في الكتب: العنوان أو المؤلف أو الوسم', value: S.libQuery || '', enterkeyhint: 'search' });
+  inp.addEventListener('input', debounce(() => { S.libQuery = inp.value; renderLibrary(); }, 220));
+  return bare ? inp : el('label', { class: 'lib-search' }, icon('search'), inp);
+}
 /** رأس «المكتبة الرقمية»: الشعار والعنوان والبحث على خلفية مرسومة، والأزرار والترتيب في جهتها الأخرى. */
 function royalHeader(shelf, subText, onShelf) {
   const art = el('div', { class: 'hero-art' }); art.innerHTML = heroArt();
-  const search = el('input', { class: 'lib-search-in', type: 'search', placeholder: 'ابحث في مكتبتك الرقمية…', 'aria-label': 'بحث في الكتب: العنوان أو المؤلف أو الوسم', value: S.libQuery || '', enterkeyhint: 'search' });
-  search.addEventListener('input', debounce(() => { S.libQuery = search.value; renderLibrary(); }, 220));
+  const search = libSearch('ابحث في مكتبتك الرقمية…', true);
   const sort = el('select', { class: 'sort-sel hero-sort', 'aria-label': 'ترتيب الكتب', onchange: (e) => { S.settings.sortBy = e.target.value; saveSettings(); renderLibrary(); } },
     ...SORTS.map(([k, l]) => el('option', { value: k, selected: (S.settings.sortBy || 'recent') === k }, l)));
   return el('div', { class: 'lib-top royal-top' },
     el('div', { class: 'hero' }, art,
       el('div', { class: 'hero-main' },
         el('div', { class: 'hero-brand' }, goldBook('hero-logo'), el('h1', { class: 'sr-only' }, shelf ? shelf.name : 'المكتبة')),
-        el('label', { class: 'hero-search' }, search, icon('zoom'))),
+        el('label', { class: 'hero-search' }, search, icon('search'))),
       el('div', { class: 'hero-side' },
         el('div', { class: 'row' },
           el('button', { class: 'btn hero-btn', 'aria-pressed': String(S.customize), onclick: () => { S.customize = !S.customize; renderLibrary(); } }, icon('palette'), 'تخصيص'),
@@ -1152,6 +1228,7 @@ function royalHeader(shelf, subText, onShelf) {
     el('div', { class: 'royal-sub' }, el('b', {}, shelf ? shelf.name : 'كل الكتب'), el('span', {}, subText)),
     S.books.length ? tagBar(onShelf) : null);
 }
+const effKey = (k) => (k && k !== 'auto' && SHELF_THEMES[k] ? k : 'auto');
 function customizePanel(shelf, themeKey) {
   const setTheme = (k) => {
     if (shelf) { shelf.theme = k; Store.put('shelves', shelf.id, shelf); } else { S.settings.allTheme = k; saveSettings(); }
@@ -1162,14 +1239,20 @@ function customizePanel(shelf, themeKey) {
     const name = el('input', { class: 'input', value: shelf.name, 'aria-label': 'اسم الرف', id: 'shelfName' });
     name.addEventListener('change', () => { const v = name.value.trim(); if (v) { shelf.name = v; Store.put('shelves', shelf.id, shelf); renderLibrary(); } });
     panel.append(el('div', { class: 'cz-row' }, el('b', {}, 'اسم الرف'), name));
-    const cur = shelfIcon(shelf);
-    panel.append(el('div', { class: 'cz-row' }, el('b', {}, 'أيقونة الرف'),
-      el('div', { class: 'icon-pick', role: 'radiogroup', 'aria-label': 'أيقونة الرف' }, ...SHELF_ICONS.map(([k, l]) => el('button', { role: 'radio', 'aria-checked': String(cur === k), title: l, 'aria-label': l,
-        onclick: () => { shelf.icon = k; Store.put('shelves', shelf.id, shelf); renderLibrary(); } }, shelfIconEl(k))))));
+    // الأيقونات في مجموعات بحسب الموضوع، و«تلقائي» يعيد اختيارها من اسم الرف
+    const cur = shelf.icon && SHELF_GLYPHS[shelf.icon] ? shelf.icon : null;
+    const pick = (k) => { if (k) shelf.icon = k; else delete shelf.icon; Store.put('shelves', shelf.id, shelf); renderLibrary(); };
+    const opt = (k, l, glyph) => el('button', { class: 'ip-opt', role: 'radio', 'aria-checked': String(cur === k), title: l, onclick: () => pick(k) },
+      el('span', { class: 'ip-ic' }, glyph), el('span', { class: 'ip-l' }, l));
+    panel.append(el('div', { class: 'cz-row cz-icons' }, el('b', {}, 'أيقونة الرف'),
+      el('div', { class: 'icon-pick', role: 'radiogroup', 'aria-label': 'أيقونة الرف' },
+        el('div', { class: 'ip-group' }, el('div', { class: 'ip-grid' }, opt(null, 'تلقائي من الاسم', shelfIconEl(shelfIcon({ name: shelf.name }))))),
+        ...SHELF_GROUPS.map(([title, ks]) => el('div', { class: 'ip-group' }, el('small', { class: 'ip-title' }, title),
+          el('div', { class: 'ip-grid' }, ...ks.map((k) => opt(k, SHELF_GLYPHS[k].l, shelfIconEl(k)))))))));
   }
   panel.append(
     el('div', { class: 'cz-row' }, el('b', {}, shelf ? 'شكل هذا الرف' : 'شكل رف «كل الكتب»'),
-      el('div', { class: 'theme-grid' }, ...Object.entries(SHELF_THEMES).map(([k, t]) => el('button', { class: 'theme-opt', 'aria-pressed': String(themeKey === k), onclick: () => setTheme(k) },
+      el('div', { class: 'theme-grid' }, ...[['auto', { name: 'يتبع ثيم التطبيق' }], ...Object.entries(SHELF_THEMES)].map(([k, t]) => el('button', { class: 'theme-opt', 'aria-pressed': String(effKey(themeKey) === k), onclick: () => setTheme(k) },
         el('span', { class: 'theme-prev' + shelfCls(k), style: shelfVars(k) }, el('i'), el('i'), el('i')), t.name)))),
     el('div', { class: 'cz-row' }, el('b', {}, 'ثيم التطبيق'), themePicker(renderLibrary)));
   if (shelf) {
@@ -4114,6 +4197,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.cla
   if (settings) S.settings = { ...structuredClone(DEFAULTS), ...settings, pen: { ...DEFAULTS.pen, ...(settings.pen || {}) } };
   // الواجهة الجديدة تُعتمد مرة واحدة، ثم يبقى اختيار الثيم للقارئ
   if (!S.settings.royalAdopted) { S.settings.royalAdopted = true; S.settings.skin = 'royal'; if (!S.settings.allTheme || S.settings.allTheme === 'walnut') S.settings.allTheme = 'royal'; saveSettings(); }
+  // رف «كل الكتب» صار يتبع خامة الثيم (كان خشب الجوز أو الخشب المصقول افتراضيًا)
+  if (!S.settings.shelfAutoAdopted) { S.settings.shelfAutoAdopted = true; if (['walnut', 'royal', undefined].includes(S.settings.allTheme)) S.settings.allTheme = 'auto'; saveSettings(); }
   applySkin();
   woodTexture();
   inkDiag.on = !!S.settings.inkDiag;

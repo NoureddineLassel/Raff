@@ -902,7 +902,6 @@ a.btn:not(.ghost) { background: var(--accent); border-color: var(--accent); colo
 :root[data-skin] .rs-ic { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: rgb(var(--g) / .26); color: var(--accent); color: color-mix(in srgb, rgb(var(--g)) 55%, var(--ink)); }
 :root[data-skin][data-tone="dark"] .rs-ic { background: rgb(var(--g) / .34); }
 :root[data-skin] .rs-ic .icon { width: 18px; height: 18px; }
-.rs-letter { font: 800 15px/1 var(--font-ui); }
 :root[data-skin] .rail-shelf[aria-selected="true"] { background: var(--rail-sel); color: var(--on-accent); box-shadow: 0 6px 14px -6px rgb(0 0 0 / .45); }
 :root[data-skin] .rail-shelf[aria-selected="true"] .rs-ic { background: color-mix(in srgb, var(--on-accent) 18%, transparent); color: var(--on-accent); }
 :root[data-skin] .rail-shelf.add { justify-content: center; padding-inline: 10px; color: var(--muted); background: none; border: 1px dashed var(--line); font-weight: 500; }
@@ -912,10 +911,40 @@ a.btn:not(.ghost) { background: var(--accent); border-color: var(--accent); colo
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.icon-pick { display: flex; flex-wrap: wrap; gap: 6px; }
-.icon-pick button { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
-.icon-pick button .icon { width: 20px; height: 20px; }
-.icon-pick button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* أيقونات الرفوف: خط بلون واحد وتعبئة خفيفة من اللون نفسه */
+.icon.sg .sg-f { fill: currentColor; stroke: none; opacity: .24; }
+.rail-shelf[aria-selected="true"] .icon.sg .sg-f, .ip-opt[aria-checked="true"] .icon.sg .sg-f { opacity: .34; }
+.rs-letter { font: 800 15px/1 var(--font-ui); }
+.rs-letter[lang="ar"] { font: 700 20px/1 var(--font-display, var(--font-ui)); transform: translateY(-1px); }
+/* دائرة الأيقونة في الشريط: لمعة علوية خفيفة وحافة رقيقة من لون الرف */
+:root[data-skin] .rs-ic { background: radial-gradient(circle at 32% 26%, rgb(255 255 255 / .6), rgb(255 255 255 / 0) 62%), rgb(var(--g) / .26); box-shadow: inset 0 0 0 1px rgb(var(--g) / .32); }
+:root[data-skin][data-tone="dark"] .rs-ic { background: radial-gradient(circle at 32% 26%, rgb(255 255 255 / .14), rgb(255 255 255 / 0) 62%), rgb(var(--g) / .34); }
+:root[data-skin] .rail-shelf[aria-selected="true"] .rs-ic { background: color-mix(in srgb, var(--on-accent) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-accent) 25%, transparent); }
+/* رقائق الرفوف في المكتبة (الهاتف): أيقونة الرف قبل اسمه */
+.chip-ic { display: grid; place-items: center; width: 26px; height: 26px; margin-inline-start: -6px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); flex: none; }
+.chip-ic .icon { width: 16px; height: 16px; }
+.chip-ic .rs-letter { font-size: 13px; }
+.shelf-chip[aria-selected="true"] .chip-ic { background: color-mix(in srgb, var(--on-accent) 20%, transparent); color: inherit; }
+/* اختيار أيقونة الرف: مجموعات بحسب الموضوع، والاسم تحت كل أيقونة */
+.cz-icons { align-items: flex-start; }
+.icon-pick { display: grid; gap: 12px; flex: 1; min-width: 260px; }
+.ip-title { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.ip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.ip-opt { display: grid; justify-items: center; gap: 5px; padding: 8px 4px 6px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); }
+.ip-opt:hover { background: var(--surface-2); }
+.ip-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--accent); }
+.ip-ic .icon { width: 21px; height: 21px; }
+.ip-l { font-size: 11.5px; line-height: 1.3; text-align: center; color: var(--muted); }
+.ip-opt[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.ip-opt[aria-checked="true"] .ip-ic { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.ip-opt[aria-checked="true"] .ip-l { color: var(--ink); font-weight: 600; }
+/* البحث في الكتب في رأس المكتبة */
+.lib-actions { align-items: center; flex-wrap: wrap; }
+.lib-search { display: flex; align-items: center; gap: 8px; height: 42px; width: min(280px, 100%); padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.lib-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.lib-search .icon { width: 18px; height: 18px; }
+.lib-search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink); outline: none; }
+.lib-top.stuck .lib-search { height: 38px; }
 /* الرأس المرسوم */
 .royal-view .view-inner { padding-top: 0; max-width: 1240px; }
 .royal-view { overflow-anchor: none; } /* الرأس الذي يُطوى لا يجب أن يحرّك موضع التمرير */
